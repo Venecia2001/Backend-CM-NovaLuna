@@ -1,44 +1,51 @@
 <?php
 
 include 'conexion.php';
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+require_once 'cors.php';
+require_once __DIR__ . '/helpers.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
+requireMethod('POST');
 
-$data = json_decode(file_get_contents("php://input"), true);
+$data = getJsonInput();
 
 $idHorario = (int) ($data['id_horario'] ?? 0);
 
-$stmt = $conexion->prepare("
-     DELETE FROM `horarios_disponibles` WHERE horario_id  = ?
-");
+try{
 
-$stmt->bind_param(
-    "i",
-    $idHorario
-);
+    $stmt = $conexion->prepare("
+         DELETE FROM `horarios_disponibles` WHERE horario_id  = ?
+    ");
 
-/* S Ejecutar */
-if ($stmt->execute()) {
-    echo json_encode([
-        "success" => true,
-        "message" => "Se elimino el Horario correctamente wacho"
-    ]);
-} else {
-    echo json_encode([
+    $stmt->bind_param(
+        "i",
+        $idHorario
+    );
+
+    
+    if (!$stmt->execute()) {
+        throw new Exception("Error al actualizar el estado de la consulta");
+    }
+
+    /* Ejecutar */
+    if ($stmt->execute()) {
+         jsonResponse([
+            "success" => true,
+            "message" => "Se elimino el Horario correctamente"
+        ], 200);
+    } else {
+        jsonResponse([
+            "success" => false,
+            "message" => "Error al eliminar el horario"
+        ], 500);
+    }
+    
+    $stmt->close();
+    $conexion->close();
+
+
+} catch (Exception $e) {
+    jsonResponse([
         "success" => false,
-        "message" => "Error al editar los datos eld paciente"
-        
-    ]);
+        "message" => "Error al procesar la solicitud: " . $e->getMessage()
+    ], 500);
 }
-
-/* 🧹 Limpieza */
-$stmt->close();
-$conexion->close();
-
-exit;

@@ -1,17 +1,11 @@
 <?php
-
+require_once 'cors.php';
 include 'conexion.php';
+require_once __DIR__ . '/helpers.php';
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+requireMethod('POST');
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
-
-$data = json_decode(file_get_contents("php://input"), true);
+$data = getJsonInput();
 
 $cedula = $data['cedula'] ?? null;
 $nombre = $data['nombre'] ?? null;
@@ -21,12 +15,13 @@ $telefono = $data['telefono'] ?? null;
 $fechaNacimiento = $data['fechaNacimiento'] ?? null;
 $clave = $data['password'] ?? null;
 $idEsp = $data['id_especialidad'] ?? null;
+$rolUser = $data['rolMedico'] ?? null;
 
-if (!$cedula || !$nombre || !$email || !$clave) {
-    echo json_encode([
+if (!$cedula || !$nombre || !$email || !$clave || !$apellido || !$telefono || !$fechaNacimiento || !$idEsp) {
+    jsonResponse([
         "success" => false,
         "message" => "Campos obligatorios faltantes"
-    ]);
+    ], 400);
     exit;
 }
 
@@ -37,15 +32,16 @@ try {
     /* 1 Insertar usuario */
 
     $sqlUsuario = "INSERT INTO usuarios_generales 
-    (email, passwordd)
-    VALUES (?, ?)";
+    (email, passwordd, rol_id)
+    VALUES (?, ?, ?)";
 
     $stmtUsuario = $conexion->prepare($sqlUsuario);
 
     $stmtUsuario->bind_param(
-        "ss",
+        "ssi",
         $email,
         $clave,
+        $rolUser
     );
 
     $stmtUsuario->execute();
@@ -76,22 +72,23 @@ try {
     /* Confirmar transacción */
 
     $conexion->commit();
+    $stmtUsuario->close();
+    $stmtPaciente->close();
+    $conexion->close();
 
-    echo json_encode([
+    jsonResponse([
         "success" => true,
         "message" => "Usuario registrado correctamente"
-    ]);
+    ], 201);
 
 } catch (Exception $e) {
 
     $conexion->rollback();
 
-    echo json_encode([
+    jsonResponse([
         "success" => false,
         "message" => $e->getMessage()
-    ]);
+    ], 500);
 }
 
-$stmtUsuario->close();
-$stmtPaciente->close();
-$conexion->close();
+

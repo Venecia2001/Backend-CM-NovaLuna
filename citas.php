@@ -1,24 +1,38 @@
 <?php
 
-include 'conexion.php';
+require_once __DIR__ . '/cors.php';
+require_once __DIR__ . '/conexion.php';
+require_once __DIR__ . '/helpers.php';
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+requireMethod('GET');
 
+try{
+    $sql = "SELECT cm.*, m.cedula AS cedulaMedcio, m.nombre, m.apellido, p.nombre AS nombre_paciente, p.cedula AS cedulaPaciente FROM consultas_medicas cm JOIN medicos m ON m.id_usuario = cm.id_med JOIN pacientes p ON p.id_usuario = cm.id_user";
+    $resultado = mysqli_query($conexion, $sql);
 
-$sql = "SELECT cm.*, m.cedula AS cedulaMedcio, m.nombre, m.apellido, p.nombre AS nombre_paciente, p.cedula AS cedulaPaciente FROM consultas_medicas cm JOIN medicos m ON m.id_usuario = cm.id_med JOIN pacientes p ON p.id_usuario = cm.id_user";
-$resultado = mysqli_query($conexion, $sql);
+    // if (!$resultado) {
+    //     throw new Exception("Error al obtener las citas: " . mysqli_error($conexion));
+    // }
 
-$citas = [];
+    $citas = [];
 
-while ($fila = mysqli_fetch_assoc($resultado)) {
-    $citas[] = $fila;
+    while ($fila = mysqli_fetch_assoc($resultado)) {
+        $citas[] = $fila;
+    }
+
+    if (empty($citas)) {
+        jsonResponse(['message' => 'No se encontraron citas'], 404);
+    }
+
+    $conexion->close();
+    
+    jsonResponse([
+        "success" => true,
+        "message" => "citas obtenidas correctamente",
+        "citas" => $citas
+    ], 201);
+
+} catch (Exception $e) {
+    jsonResponse(['error' => $e->getMessage()], 500);
 }
 
-echo json_encode($citas);
-
-
-// FROM usuarios u JOIN medicos m ON m.id_medico = u.id 
-?>

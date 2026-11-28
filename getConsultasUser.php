@@ -1,14 +1,10 @@
 <?php
 
 include 'conexion.php';
+require_once 'cors.php';
+require_once __DIR__ . '/helpers.php';
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
-
-
-$data = json_decode(file_get_contents("php://input"), true);
+$data = getJsonInput();
 
 $idUsuario = $data['id_usuario'];
 
@@ -31,11 +27,20 @@ if ($stmt->execute()) {
     }
 
     // Enviamos el array como JSON
-    echo json_encode($consultas);
+    // echo json_encode($consultas);
+     jsonResponse([
+        "success" => true,
+        "message" => "Paciente regsitro su cita de forma correcta",
+        "consultas" => $consultas
+    ]);
 } else {
+    jsonResponse([
+        "success" => false,
+        "message" => "Error al ejecutar la consulta",
+    ], 500);
     // Si hay error, enviamos un código de estado 500
-    http_response_code(500);
-    echo json_encode(["error" => "Error al ejecutar la consulta: " . $stmt->error]);
+    // http_response_code(500);
+    // echo json_encode(["error" => "Error al ejecutar la consulta: " . $stmt->error]);
 }
 
 $stmt->close();

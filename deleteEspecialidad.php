@@ -1,44 +1,54 @@
-<?php
+<?php 
 
-include 'conexion.php';
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+require_once __DIR__ . '/cors.php';
+require_once __DIR__ . '/conexion.php';
+require_once __DIR__ . '/helpers.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
+requireMethod('POST');
 
-$data = json_decode(file_get_contents("php://input"), true);
+$data = getJsonInput();
 
 $idEsp = (int) ($data['idEsp'] ?? 0);
 
-$stmt = $conexion->prepare("
+try{
+
+    $stmt = $conexion->prepare("
      DELETE FROM `especialidades` WHERE id_especialidad  = ?
-");
+    ");
 
-$stmt->bind_param(
-    "i",
-    $idEsp
-);
+    $stmt->bind_param(
+        "i",
+        $idEsp
+    );
 
-/* S Ejecutar */
-if ($stmt->execute()) {
-    echo json_encode([
-        "success" => true,
-        "message" => "Se elimino correcto wacho"
-    ]);
-} else {
-    echo json_encode([
+    /* S Ejecutar */
+    if ($stmt->execute()) {
+        jsonResponse([
+            "success" => true,
+            "message" => "Se elimino correctomente"
+        ], 200);
+    } else {
+        jsonResponse([
+            "success" => false,
+            "message" => "Error al editar los datos eld paciente" 
+        ], 500);
+    }
+
+    $stmt->close();
+    $conexion->close();
+
+} catch (Throwable $e) {
+    if (isset($stmt) && $stmt instanceof mysqli_stmt) {
+        $stmt->close();
+    }
+    if (isset($conexion) && $conexion instanceof mysqli) {
+        $conexion->close();
+    }
+
+    error_log($e->getMessage());
+
+    jsonResponse([
         "success" => false,
-        "message" => "Error al editar los datos eld paciente"
-        
-    ]);
+        "message" => "Error interno al eliminar la especialidad"
+    ], 500);
 }
-
-/* 🧹 Limpieza */
-$stmt->close();
-$conexion->close();
-
-exit;

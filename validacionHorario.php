@@ -1,48 +1,57 @@
 <?php
 
-include 'conexion.php';
+require_once __DIR__ . '/cors.php';
+require_once __DIR__ . '/conexion.php';
+require_once __DIR__ . '/helpers.php';
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+requireMethod('POST');
 
-
-$data = json_decode(file_get_contents("php://input"), true);
+$data = getJsonInput();
 
 $hora = $data['hora'];
 $medicoId = $data['medico_id'];
 $fecha  = $data['fecha'];
 
-$sqlValidacion = 'SELECT * FROM `consultas_medicas` WHERE id_med = ? AND fecha = ? AND hora = ? AND estado = "pendiente"';
+try{
 
-$stmt = $conexion->prepare($sqlValidacion);
+    $sqlValidacion = 'SELECT * FROM `consultas_medicas` WHERE id_med = ? AND fecha = ? AND hora = ? AND estado = "pendiente"';
 
-$stmt->bind_param(
-    "iss",
-    $medicoId,
-    $fecha,
-    $hora
-);
+    $stmt = $conexion->prepare($sqlValidacion);
 
-$stmt->execute();
+    if (!$stmt) {
+        throw new Exception("Error al preparar la consulta: " . $conexion->error);
+    }
 
-// Obtenemos el resultado
-$resultado = $stmt->get_result();
+    $stmt->bind_param(
+        "iss",
+        $medicoId,
+        $fecha,
+        $hora
+    );
 
-if ($resultado->num_rows > 0) {
-    // Si entró aquí, es porque encontró al menos una fila con esos datos
-    echo json_encode([
-        "success" => true,
-        "horaOcupada" => true, 
-        "message" => "El médico ya tiene una cita programada para esta fecha y hora."
-    ]);
-} else {
-    // No hay resultados, el horario está libre
-    echo json_encode([
-        "success" => false,
-        "horaOcupada" => false,
-        "message" => "Horario disponible."
-    ]);
+    $stmt->execute();
+
+    $resultado = $stmt->get_result();
+
+    if ($resultado->num_rows > 0) {
+        // Si entró aquí, es porque encontró al menos una fila con esos datos
+        jsonResponse([
+            "success" => true,
+            "horaOcupada" => true, 
+            "message" => "El médico ya tiene una cita programada para esta fecha y hora."
+        ], 200);
+    } else {
+        // No hay resultados, el horario está libre
+        jsonResponse([
+            "success" => false,
+            "horaOcupada" => false,
+            "message" => "Horario disponible."
+        ], 200);
+    }
+
+} catch (Exception $e) {
+    jsonResponse(['error' => $e->getMessage()], 500);
+    exit;
 }
+
 ?>

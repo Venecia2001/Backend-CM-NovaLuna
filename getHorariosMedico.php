@@ -1,42 +1,66 @@
 <?php
 
+require_once 'cors.php';
 include 'conexion.php';
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+require_once __DIR__ . '/helpers.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
+requireMethod('POST');
 
-$data = json_decode(file_get_contents("php://input"), true);
+$data = getJsonInput();
 
 $id_medico = (int) ($data['medico_relac'] ?? 0);
 
-$sql = 'SELECT `horario_id`, `medico_relac`, `dia`, `hora_inicio`, `hora_cese`, `estatus` FROM `horarios_disponibles` WHERE medico_relac = ?';
+try{
 
-$stmt = $conexion->prepare($sql);
+    $sql = 'SELECT `horario_id`, `medico_relac`, `dia`, `hora_inicio`, `hora_cese`, `estatus` FROM `horarios_disponibles` WHERE medico_relac = ?';
 
-$stmt->bind_param(
-    "i",
-    $id_medico
-);
+    $stmt = $conexion->prepare($sql);
 
-mysqli_stmt_execute($stmt);
+    $stmt->bind_param(
+        "i",
+        $id_medico
+    );
 
-// 4. Obtenemos el resultado
-$resultado = mysqli_stmt_get_result($stmt);
+    $stmt->execute();
 
-$horarios = [];
-while ($fila = mysqli_fetch_assoc($resultado)) {
-    $horarios[] = $fila;
+    // 4. Obtenemos el resultado
+    $resultado = $stmt->get_result();
+
+    $horarios = [];
+    while ($fila = mysqli_fetch_assoc($resultado)) {
+        $horarios[] = $fila;
+    }
+
+    if (!$horarios) {
+        jsonResponse([
+            "success" => false,
+            "message" => "No se encontraron horarios para el médico con ID: $id_medico"
+        ], 404);
+    }
+    
+    jsonResponse([
+        "success" => true,
+        "message" => "Horarios obtenidos correctamente",
+        "horarios" => $horarios
+    ], 200);
+
+    /* 🧹 Limpieza */
+    $stmt->close();
+    $conexion->close();
+
+
+} catch (Throwable $e) {
+    if (isset($stmt) && $stmt instanceof mysqli_stmt) {
+        $stmt->close();
+    }
+    if (isset($conexion) && $conexion instanceof mysqli) {
+        $conexion->close();
+    }
+
+    error_log($e->getMessage());
+
+    jsonResponse([
+        "success" => false,
+        "message" => "Error interno al obtener los horarios del médico"
+    ], 500);
 }
-
-echo json_encode($horarios);
-
-/* 🧹 Limpieza */
-$stmt->close();
-$conexion->close();
-
-exit;

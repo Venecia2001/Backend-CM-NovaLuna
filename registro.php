@@ -1,16 +1,11 @@
 <?php
+require_once 'cors.php';
 include 'conexion.php';
+require_once __DIR__ . '/helpers.php';
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+requireMethod('POST');
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
-
-$data = json_decode(file_get_contents("php://input"), true);
+$data = getJsonInput();
 
 $cedula = $data['cedula'] ?? null;
 $nombre = $data['nombre'] ?? null;
@@ -21,13 +16,11 @@ $fechaNacimiento = $data['fechaNacimiento'] ?? null;
 $clave = $data['password'] ?? null;
 
 
-
 if (!$cedula || !$nombre || !$email || !$clave) {
-    echo json_encode([
+    jsonResponse([
         "success" => false,
         "message" => "Campos obligatorios faltantes"
-    ]);
-    exit;
+    ], 400);
 }
 
 try {
@@ -45,7 +38,7 @@ try {
     $stmtUsuario->bind_param(
         "ss",
         $email,
-        $clave,
+        $clave
     );
 
     $stmtUsuario->execute();
@@ -76,76 +69,32 @@ try {
 
     $conexion->commit();
 
-    echo json_encode([
+    jsonResponse([
         "success" => true,
-        "message" => "Usuario registrado correctamente"
-    ]);
+        "message" => "Paciente registrado correctamente",
+        "data" => [
+            "id_usuario" => $id_usuario,
+            "cedula" => $cedula,
+            "nombre" => $nombre,
+            "apellido" => $apellido,
+            "email" => $email,
+            "telefono" => $telefono,
+            "fecha_nacimiento" => $fechaNacimiento
+        ]
+    ], 201);
 
 } catch (Exception $e) {
 
     $conexion->rollback();
 
-    echo json_encode([
+    jsonResponse([
         "success" => false,
         "message" => "Error al registrar medico"
-    ]);
+    ], 500);
 }
 
 $stmtUsuario->close();
 $stmtPaciente->close();
 $conexion->close();
 
-
-// /*  Validación mínima */
-// if (!$cedula || !$nombre || !$email || !$clave) {
-//     echo json_encode([
-//         "success" => false,
-//         "message" => "Debe completar los campos obligatorios"
-//     ]);
-//     exit;
-// }
-// /* Preparar SQL */
-// $sql = "INSERT INTO pacientes 
-//         (cedula, nombre, correo, telefono, fecha_nacimiento, rol, clave) 
-//         VALUES (?, ?, ?, ?, ?, ?, ?)";
-
-// $stmt = $conexion->prepare($sql);
-
-// if (!$stmt) {
-//     echo json_encode([
-//         "success" => false,
-//         "message" => "Error al preparar la consulta"
-//     ]);
-//     exit;
-// }
-
-// /* 🔗 Bind de parámetros */
-// $stmt->bind_param(
-//     "sssssss",
-//     $cedula,
-//     $nombre,
-//     $email,
-//     $telefono,
-//     $fechaNacimiento,
-//     $rol,
-//     $clave
-// );
-
-// /* S Ejecutar */
-// if ($stmt->execute()) {
-//     echo json_encode([
-//         "success" => true,
-//         "message" => "Paciente registrado correctamente"
-//     ]);
-// } else {
-//     echo json_encode([
-//         "success" => false,
-//         "message" => "Error al registrar el paciente"
-//     ]);
-// }
-
-// /* 🧹 Limpieza */
-// $stmt->close();
-// $conexion->close();
-
-// exit;
+?>

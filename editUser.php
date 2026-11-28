@@ -1,16 +1,12 @@
 <?php
 
+require_once 'cors.php';
 include 'conexion.php';
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+require_once __DIR__ . '/helpers.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
+requireMethod('POST');
 
-$data = json_decode(file_get_contents("php://input"), true);
+$data = getJsonInput();
 
 $cedulaUser = (int) ($data['cedula'] ?? 0);
 $id_usuario = (int) ($data['id_usuario'] ?? 0);
@@ -31,63 +27,90 @@ if ($rolCliente === "Admin") {
 $fecha_nacimiento = $data['fechaNacimiento'] ?? null;
 $clave = $data['password'] ?? null;
 $telefono = $data['telefono'] ?? null;
-/* 🔹 UPDATE usuarios_generales */
-$stmt1 = $conexion->prepare("
-    UPDATE usuarios_generales
-    SET email = ?, 
-        rol_id = ?, 
-        passwordd = ?
-    WHERE id_usuario = ?
-");
 
-$stmt1->bind_param(
-    "sisi",
-    $correo,
-    $rol,
-    $clave,
-    $id_usuario
-);
+try{
 
-/* 🔹 UPDATE pacientes */
-$stmt2 = $conexion->prepare("
-    UPDATE pacientes
-    SET cedula = ?,
-        nombre = ?,
-        apellido =?,
-        fecha_nacimiento = ?, 
-        telefono = ?
-    WHERE cedula = ?
-");
+    /* 🔹 UPDATE usuarios_generales */
+    $stmt1 = $conexion->prepare("
+        UPDATE usuarios_generales
+        SET email = ?, 
+            rol_id = ?, 
+            passwordd = ?
+        WHERE id_usuario = ?
+    ");
 
-$stmt2->bind_param(
-    "issssi",
-    $cedulaUser,
-    $nombre,
-    $apellido,
-    $fecha_nacimiento,
-    $telefono,
-    $cedulaUser
-);
+    if (!$stmt1) {
+        throw new Exception("Error al preparar consulta de usuario");
+    }
 
-/* Ejecutar ambos */
-$ok1 = $stmt1->execute();
-$ok2 = $stmt2->execute();
+    $stmt1->bind_param(
+        "sisi",
+        $correo,
+        $rol,
+        $clave,
+        $id_usuario
+    );
 
-if ($ok1 && $ok2) {
-    echo json_encode([
-        "success" => true,
-        "message" => "Datos actualizados correctamente"
-    ]);
-} else {
-    echo json_encode([
+    if (!$stmt1->execute()) {
+        throw new Exception("Error al ejecutar actualización del usuario");
+    }
+
+    /* 🔹 UPDATE pacientes */
+    $stmt2 = $conexion->prepare("
+        UPDATE pacientes
+        SET cedula = ?,
+            nombre = ?,
+            apellido =?,
+            fecha_nacimiento = ?, 
+            telefono = ?
+        WHERE cedula = ?
+    ");
+
+    if (!$stmt2) {
+        throw new Exception("Error al preparar consulta del usuario");
+    }
+
+    $stmt2->bind_param(
+        "issssi",
+        $cedulaUser,
+        $nombre,
+        $apellido,
+        $fecha_nacimiento,
+        $telefono,
+        $cedulaUser
+    );
+
+    if (!$stmt2->execute()) {
+        throw new Exception("Error al ejecutar actualización del usuario");
+    }
+
+    /* Ejecutar ambos */
+    $ok1 = $stmt1->execute();
+    $ok2 = $stmt2->execute();
+
+    
+    if ($ok1 && $ok2) {
+        jsonResponse([
+            "success" => true,
+            "message" => "Se editaron los datos de forma correcta"
+        ], 200);
+    } else {
+        jsonResponse([
+            "success" => false,
+            "message" => "Error al actualizar los datos"
+        ], 500);
+    }
+
+    $stmt1->close();
+    $stmt2->close();
+    $conexion->close();
+
+} catch (Exception $e) {
+    jsonResponse([
         "success" => false,
-        "message" => "Error al actualizar los datos"
-    ]);
+        "message" => "Error al procesar la solicitud: " . $e->getMessage()
+    ], 500);
 }
-
-$stmt1->close();
-$stmt2->close();
-$conexion->close();
 
 
 // include 'conexion.php';

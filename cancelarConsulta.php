@@ -1,32 +1,39 @@
 <?php
 
-include 'conexion.php';
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
+require_once __DIR__ . '/cors.php';
+require_once __DIR__ . '/conexion.php';
+require_once __DIR__ . '/helpers.php';
 
-$data = json_decode(file_get_contents("php://input"), true);
+requireMethod('POST');
+
+$data = getJsonInput();
 
 $idCita = (int) ($data['consulta_id'] ?? 0);
 
-$sqlBd = "UPDATE consultas_medicas SET estado = 'cancelado' WHERE id_consulta = ?";
+try{
 
-$stmt = $conexion->prepare($sqlBd);
-$stmt->bind_param("i", $idCita);
+    $sqlBd = "UPDATE consultas_medicas SET estado = 'cancelado' WHERE id_consulta = ?";
 
-if ($stmt->execute()) {
-    echo json_encode([
-        "success" => true,
-        "mensaje" => `Consulta N $idCita sU estado fue actualido correctamente`
-    ]);
-} else {
-    echo json_encode([
-        "success" => false,
-        "mensaje" => "Error al cancelar la consulta"
-    ]);
+    $stmt = $conexion->prepare($sqlBd);
+    if (!$stmt) {
+        throw new Exception("Error al preparar la consulta: " . $conexion->error);
+    }
+    $stmt->bind_param("i", $idCita);
+
+    if ($stmt->execute()) {
+        jsonResponse([
+            "success" => true,
+            "mensaje" => `Consulta N $idCita sU estado fue actualido correctamente`
+        ], 200);
+    } else {
+        jsonResponse([
+            "success" => false,
+            "mensaje" => "Error al cancelar la consulta"
+        ], 500);
+    }
+
+} catch (Exception $e) {
+    jsonResponse(['error' => $e->getMessage()], 500);
+    exit;
 }

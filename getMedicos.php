@@ -1,25 +1,40 @@
 <?php 
+require_once __DIR__ . '/cors.php';
+require_once __DIR__ . '/conexion.php';
+require_once __DIR__ . '/helpers.php';
 
-include "conexion.php";
+requireMethod('GET');
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+    try{
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
+        $sql = "SELECT m.cedula, m.id_usuario, m.nombre, m.apellido, m.fecha_nacimiento, m.telefono, m.id_especialidad, ug.id_usuario, ug.email, ug.passwordd, esp.nombre AS nombreEsp
+                FROM medicos m JOIN usuarios_generales ug ON m.id_usuario = ug.id_usuario JOIN especialidades esp 
+            ON m.id_especialidad = esp.id_especialidad;";
 
-$sql = "SELECT m.cedula, m.id_usuario, m.nombre, m.apellido, m.fecha_nacimiento, m.telefono, m.id_especialidad, ug.id_usuario, ug.email, ug.passwordd, esp.nombre AS nombreEsp
-         FROM medicos m JOIN usuarios_generales ug ON m.id_usuario = ug.id_usuario JOIN especialidades esp 
-    ON m.id_especialidad = esp.id_especialidad;";
-$resultado = mysqli_query($conexion, $sql);
+        $resultado = mysqli_query($conexion, $sql);
 
-$medicos = [];
+        if (!$resultado) {
+                throw new Exception("Error al consultar los pacientes");
+        }
 
-while ($fila = mysqli_fetch_assoc($resultado)) {
-    $medicos[] = $fila;
-}
+        $medicos = [];
 
-echo json_encode($medicos);
+        while ($fila = mysqli_fetch_assoc($resultado)) {
+            $medicos[] = $fila;
+        }
+
+        $resultado->free();
+        $conexion->close();
+
+        jsonResponse([
+            "success" => true,
+            "message" => "Medicos obtenidos correctamente",
+            "data" => $medicos
+        ], 200);
+
+    }  catch (Exception $e) {
+        jsonResponse([
+            "success" => false,
+            "message" => "Error al procesar la solicitud: " . $e->getMessage()
+        ], 500);
+    }

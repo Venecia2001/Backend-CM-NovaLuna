@@ -1,44 +1,69 @@
 <?php
 
-include 'conexion.php';
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+require_once __DIR__ . '/cors.php';
+require_once __DIR__ . '/conexion.php';
+require_once __DIR__ . '/helpers.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
+requireMethod('POST');
 
-$data = json_decode(file_get_contents("php://input"), true);
+$data = getJsonInput();
 
-$idUser = (int) ($data['cedula'] ?? 0);
+$idUser = (int) ($data['idUser'] ?? 0);
 
-$stmt = $conexion->prepare("
-     DELETE FROM `usuarios_generales` WHERE id_usuario  = ?
-");
-
-$stmt->bind_param(
-    "i",
-    $idUser
-);
-
-/* S Ejecutar */
-if ($stmt->execute()) {
-    echo json_encode([
-        "success" => true,
-        "message" => "Se elimino correcto wacho"
-    ]);
-} else {
-    echo json_encode([
+if (!$idUser || $idUser <= 0) {
+    jsonResponse([
         "success" => false,
-        "message" => "Error al editar los datos eld paciente"
-        
-    ]);
+        "message" => "El ID de usuario es obligatorio y debe ser un número válido"
+    ], 400);
 }
 
-/* 🧹 Limpieza */
-$stmt->close();
-$conexion->close();
+try {
+    $stmt = $conexion->prepare("
+         DELETE FROM `usuarios_generales` WHERE id_usuario  = ?
+    ");
 
-exit;
+    if (!$stmt) {
+        throw new Exception("Error al preparar la consulta de eliminación");
+    }
+
+    $stmt->bind_param(
+        "i",
+        $idUser
+    );
+
+    if (!$stmt->execute()) {
+        throw new Exception("Error al ejecutar la eliminación del usuario");
+    }
+
+    $filasAfectadas = $stmt->affected_rows;
+
+    $stmt->close();
+    $conexion->close();
+
+    if ($filasAfectadas <= 0) {
+        jsonResponse([
+            "success" => false,
+            "message" => "No se encontró el usuario para eliminar"
+        ], 404);
+    }
+
+    jsonResponse([
+        "success" => true,
+        "message" => "Se eliminó correctamente"
+    ], 200);
+
+} catch (Throwable $e) {
+    if (isset($stmt) && $stmt instanceof mysqli_stmt) {
+        $stmt->close();
+    }
+    if (isset($conexion) && $conexion instanceof mysqli) {
+        $conexion->close();
+    }
+
+    error_log($e->getMessage());
+
+    jsonResponse([
+        "success" => false,
+        "message" => "Error interno al eliminar el usuario"
+    ], 500);
+}

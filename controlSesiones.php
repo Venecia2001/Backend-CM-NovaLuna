@@ -1,31 +1,23 @@
 <?php
-
+require_once 'cors.php';
 include 'conexion.php';
+require_once __DIR__ . '/helpers.php';
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+requireMethod('POST');
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
-
-$data = json_decode(file_get_contents("php://input"), true);
+$data = getJsonInput();
 
 $UserName = $data['username'] ?? null;
 $password = $data['password'] ?? null;
 
 if (!$UserName || !$password) {
-    echo json_encode([
+   jsonResponse([
         "success" => false,
-        "message" => "Debe completar todos los campos si o si"
-    ]);
-    exit;
+        "message" => "Debe completar todos los campos"
+    ], 400);
 }
 
 try {
-
     /* Buscar usuario en tabla general */
     $stmt = $conexion->prepare("
         SELECT ug.id_usuario, ug.email, ug.passwordd, ug.rol_id, p.nombre, p.apellido
@@ -45,11 +37,10 @@ try {
 
     if ($resultado->num_rows === 0) {
 
-        echo json_encode([
+        jsonResponse([
             "success" => false,
             "message" => "Usuario no encontrado"
-        ]);
-        exit;
+        ], 404);
     }
 
     $usuario = $resultado->fetch_assoc();
@@ -58,16 +49,14 @@ try {
 
     if ($password !== $usuario['passwordd']) {
 
-        echo json_encode([
+        jsonResponse([
             "success" => false,
-            "message" => "Contraseña incorrecta revisa revisa"
-        ]);
-        exit;
+            "message" => "Contraseña incorrecta"
+        ], 401);
     }
 
     /* Login exitoso */
-
-    echo json_encode([
+    jsonResponse([
         "success" => true,
         "message" => "Login exitoso",
         "user" => [
@@ -82,77 +71,11 @@ try {
 
 } catch (Exception $e) {
 
-    echo json_encode([
+    jsonResponse([
         "success" => false,
         "message" => "Error en el servidor de php"
-    ]);
+    ], 500);
 }
 
 $conexion->close();
-
-
-// try {
-
-//     // Preparar consulta
-//     $stmt = $conexion->prepare("SELECT * FROM pacientes WHERE cedula = ?");
-
-//     if (!$stmt) {
-//         throw new Exception("Error en prepare");
-//     }
-
-//     // Vincular parámetro
-//     $stmt->bind_param("s", $UserName);
-
-//     $stmt->execute();
-
-//     $resultado = $stmt->get_result();
-
-//     if ($resultado->num_rows > 0) {
-
-//         $usuario = $resultado->fetch_assoc();
-
-//         // 🔴 Comparación directa (texto plano)
-//         if ($password === $usuario['clave']) {
-
-//             echo json_encode([
-//                 "success" => true,
-//                 "message" => "Login exitoso",
-//                 "user" => [
-//                     "id" => $usuario['cedula'],
-//                     "username" => $usuario['nombre'],
-//                     "rol" => $usuario['rol']
-//                 ]
-//             ]);
-
-//         } else {
-
-//             echo json_encode([
-//                 "success" => false,
-//                 "message" => "Contraseña incorrecta"
-//             ]);
-//         }
-
-//     } else {
-
-//         echo json_encode([
-//             "success" => false,
-//             "message" => "Usuario no encontrado"
-//         ]);
-//     }
-
-//     $stmt->close();
-
-// } catch (Exception $e) {
-
-//     echo json_encode([
-//         "success" => false,
-//         "message" => "Error en el servidor"
-//     ]);
-// }
-
-// $conexion->close();
-
-
-
-
 ?>

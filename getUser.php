@@ -1,27 +1,45 @@
 <?php
 
-include "conexion.php";
+require_once __DIR__ . '/cors.php';
+require_once __DIR__ . '/conexion.php';
+require_once __DIR__ . '/helpers.php';
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+requireMethod('GET');
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
+try{
 
-$sql = "SELECT p.*, ug.email, ug.passwordd, r.nombre AS nombre_rol 
+    $sql = "SELECT p.*, ug.email, ug.passwordd, r.nombre AS nombre_rol 
         FROM pacientes p 
         JOIN usuarios_generales ug ON ug.id_usuario = p.id_usuario 
         JOIN roles r ON r.id_rol = ug.rol_id";
-$resultado = mysqli_query($conexion, $sql);
 
-$pacientes = [];
+    
+        $resultado = $conexion->query($sql);
 
-while ($fila = mysqli_fetch_assoc($resultado)) {
-    $pacientes[] = $fila;
+        if (!$resultado) {
+            throw new Exception("Error al consultar los pacientes");
+        }
+
+        $pacientes = [];
+        while ($fila = $resultado->fetch_assoc()) {
+            $pacientes[] = $fila;
+        }
+
+        $resultado->free();
+        $conexion->close();
+
+        jsonResponse([
+            "success" => true,
+            "message" => "Pacientes obtenidos correctamente",
+            "data" => $pacientes
+        ], 200);
+
+} catch (Exception $e) {
+    jsonResponse([
+        "success" => false,
+        "message" => "Error al procesar la solicitud: " . $e->getMessage()
+    ], 500);
 }
 
-echo json_encode($pacientes);
+
 

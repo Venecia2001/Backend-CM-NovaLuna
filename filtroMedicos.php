@@ -1,27 +1,21 @@
 <?php
 
-
+require_once 'cors.php';
 include 'conexion.php';
+require_once __DIR__ . '/helpers.php';
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, GET, OPTIONS"); // Agregamos GET aquí
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
+requireMethod('POST');
 
 $method = $_SERVER['REQUEST_METHOD'];
 
 try {
     if ($method === 'POST') {
         // --- Lógica para filtrar por Especialidad ---
-        $data = json_decode(file_get_contents("php://input"), true);
+        $data = getJsonInput();
         $especialidad_id = $data['especialidad_id'] ?? null;
 
         if (!$especialidad_id) {
-            echo json_encode(["success" => false, "message" => "Debe enviar el id de la especialidad"]);
+            jsonResponse(["success" => false, "message" => "Debe enviar el id de la especialidad"], 400);
             exit;
         }
 
@@ -42,7 +36,7 @@ try {
         
         $stmt = $conexion->prepare($sql);
     } else {
-        echo json_encode(["success" => false, "message" => "Método no permitido"]);
+        jsonResponse(["success" => false, "message" => "Método no permitido"], 405);
         exit;
     }
 
@@ -56,94 +50,16 @@ try {
     }
 
     if (count($medicos) > 0) {
-        echo json_encode(["success" => true, "medicos" => $medicos]);
+        jsonResponse(["success" => true, "medicos" => $medicos], 200);
     } else {
-        echo json_encode(["success" => false, "message" => "No se encontraron médicos"]);
+        jsonResponse(["success" => false, "message" => "No hay médicos para esta especialidad"], 404);
     }
 
     $stmt->close();
+    $conexion->close();
 
 } catch (Exception $e) {
-    echo json_encode(["success" => false, "message" => "Error en el servidor: " . $e->getMessage()]);
+    jsonResponse(["success" => false, "message" => "Error en el servidor: " . $e->getMessage()], 500);
 }
 
-$conexion->close();
 
-
-
-
-
-// include 'conexion.php';
-
-// header("Content-Type: application/json");
-// header("Access-Control-Allow-Origin: http://localhost:5173");
-// header("Access-Control-Allow-Headers: Content-Type");
-// header("Access-Control-Allow-Methods: POST, OPTIONS");
-
-// if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-//     exit;
-// }
-
-// $data = json_decode(file_get_contents("php://input"), true);
-
-// $especialidad_id = $data['especialidad_id'] ?? null;
-
-// // Validar campo vacío
-// if (!$especialidad_id) {
-//     echo json_encode([
-//         "success" => false,
-//         "message" => "Debe enviar el id de la especialidad"
-//     ]);
-//     exit;
-// }
-
-// try {
-
-//     $stmt = $conexion->prepare(
-//         "SELECT m.cedula, m.id_usuario, m.nombre, m.apellido, m.fecha_nacimiento, m.telefono, ug.id_usuario, ug.email
-//          FROM medicos m JOIN usuarios_generales ug ON m.id_usuario = ug.id_usuario
-//          WHERE m.id_especialidad = ?"
-//     );
-
-//     if (!$stmt) {
-//         throw new Exception("Error en prepare");
-//     }
-
-//     $stmt->bind_param("i", $especialidad_id);
-
-//     $stmt->execute();
-
-//     $resultado = $stmt->get_result();
-
-//     $medicos = [];
-
-//     while ($fila = $resultado->fetch_assoc()) {
-//         $medicos[] = $fila;
-//     }
-
-//     if (count($medicos) > 0) {
-
-//         echo json_encode([
-//             "success" => true,
-//             "medicos" => $medicos
-//         ]);
-
-//     } else {
-
-//         echo json_encode([
-//             "success" => false,
-//             "message" => "No hay médicos para esta especialidad"
-//         ]);
-//     }
-
-//     $stmt->close();
-
-// } catch (Exception $e) {
-
-//     echo json_encode([
-//         "success" => false,
-//         "message" => "Error en el servidor de ampp"
-//     ]);
-// }
-
-// $conexion->close();

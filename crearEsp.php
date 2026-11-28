@@ -1,66 +1,107 @@
 <?php
 
+require_once 'cors.php';
 include 'conexion.php';
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: *");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
-header("Content-Type: application/json");
+require_once __DIR__ . '/helpers.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+header('Content-Type: application/json; charset=utf-8');
+requireMethod('POST');
+
+// 1. Leer campos enviados por FormData ($_POST)
+$nombreEsp = trim($_POST['nombre'] ?? '');
+$descripcion = trim($_POST['descripcion'] ?? '');
+$costoEsp = trim($_POST['costo'] ?? '');
+$rutaFotoBD = null;
+
+if ($nombreEsp === '' || $costoEsp === '') {
+    jsonResponse([
+        "success" => false,
+        "message" => "Campos obligatorios faltantes: nombre o costo"
+    ], 400);
     exit;
 }
 
-// --- CAMBIO CLAVE 1: Ya no usamos json_decode(file_get_contents("php://input")) ---
-// Los datos de FormData llegan directamente en $_POST
-$nombreEsp = $_POST['nombre'] ?? null;
-$descripcion = $_POST['descripcion'] ?? null;
-$costoEsp = $_POST['costo'] ?? null;
-$rutaFotoBD = null;
-
-// --- CAMBIO CLAVE 2: Procesar la imagen ---
-if (isset($_FILES['fotoEsp']) && $_FILES['fotoEsp']['error'] === UPLOAD_ERR_OK) {
-    $nombreArchivo = time() . "_" . $_FILES['fotoEsp']['name']; // Nombre único
-    $rutaTemporal = $_FILES['fotoEsp']['tmp_name'];
-    $carpetaDestino = "uploads/especialidad/"; // Asegúrate de que esta carpeta exista y tenga permisos
-
-    if (!file_exists($carpetaDestino)) {
-        mkdir($carpetaDestino, 0777, true);
+// 2. Procesar la imagen si viene adjunta en $_FILES['fotoEsp']
+if (isset($_FILES['fotoEsp']) && $_FILES['fotoEsp']['error'] !== UPLOAD_ERR_NO_FILE) {
+    if ($_FILES['fotoEsp']['error'] !== UPLOAD_ERR_OK) {
+        jsonResponse([
+            "success" => false,
+            "message" => "Error al subir la imagen: " . $_FILES['fotoEsp']['error']
+        ], 400);
+        exit;
     }
 
-    if (move_uploaded_file($rutaTemporal, $carpetaDestino . $nombreArchivo)) {
-        $rutaFotoBD = $carpetaDestino . $nombreArchivo;
+    $extensionesPermitidas = ['jpg', 'jpeg', 'png', 'webp'];
+    $nombreOriginal = basename($_FILES['fotoEsp']['name']);
+    $extension = strtolower(pathinfo($nombreOriginal, PATHINFO_EXTENSION));
+
+    if (!in_array($extension, $extensionesPermitidas, true)) {
+        jsonResponse([
+            "success" => false,
+            "message" => "Formato de imagen no permitido. Solo se permiten: " . implode(', ', $extensionesPermitidas)
+        ], 400);
+        exit;
     }
+
+    $carpetaDestino = __DIR__ . "/uploads/especialidad/";
+    if (!is_dir($carpetaDestino) && !mkdir($carpetaDestino, 0775, true)) {
+        jsonResponse([
+            "success" => false,
+            "message" => "No se pudo crear la carpeta de destino para la imagen."
+        ], 500);
+        exit;
+        jsonResponse([
+            "success" => false,
+            "message" => "No se pudo crear la carpeta de destino para la imagen."
+        ], 500);
+    }
+
+    $nombreArchivo = time() . "_" . preg_replace('/[^A-Za-z0-9._-]/', '_', $nombreOriginal);
+    $rutaFisica = $carpetaDestino . $nombreArchivo;
+
+    if (!move_uploaded_file($_FILES['fotoEsp']['tmp_name'], $rutaFisica)) {
+        jsonResponse([
+            "success" => false,
+            "message" => "No se pudo guardar la imagen en el servidor."
+        ], 500);
+        exit;
+    }
+
+    // Ruta relativa para guardar en BD y servir desde el frontend
+    $rutaFotoBD = "uploads/especialidad/" . $nombreArchivo;
 }
 
-// --- CAMBIO CLAVE 3: Ajustar el SQL para incluir la columna de la foto ---
-// Asumiendo que tu tabla tiene una columna llamada 'foto'
+// 3. Insertar en la base de datos con prepared statement
 $sql = "INSERT INTO especialidades (nombre, descripcion, costo, foto_relac) VALUES (?, ?, ?, ?)";
 $stmt = $conexion->prepare($sql);
 
-$stmt->bind_param(
-    "ssss", // Cambiamos a "ssss" porque ahora son 4 strings
-    $nombreEsp,
-    $descripcion,
-    $costoEsp,
-    $rutaFotoBD
-);
+if (!$stmt) {
+    jsonResponse([
+        "success" => false,
+        "message" => "Error al preparar la consulta: " . $conexion->error
+    ], 500);
+    exit;
+}
+
+$stmt->bind_param("ssss", $nombreEsp, $descripcion, $costoEsp, $rutaFotoBD);
 
 if ($stmt->execute()) {
-    echo json_encode([
+    jsonResponse([
         "success" => true,
-        "message" => "Especialidad registrada correctamente",
+        "message" => "Especialidad registrada con éxito.",
         "foto_ruta" => $rutaFotoBD
-    ]);
+    ], 201);
 } else {
-    echo json_encode([
+    jsonResponse([
         "success" => false,
-        "message" => "Error al registrar: " . $stmt->error
-    ]);
+        "message" => "Error al registrar la especialidad: " . $stmt->error
+    ], 500);
 }
 
 $stmt->close();
 $conexion->close();
 exit;
+
 
 
 // include 'conexion.php';

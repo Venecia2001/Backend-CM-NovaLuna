@@ -1,46 +1,54 @@
 <?php
 
-include 'conexion.php';
+require_once __DIR__ . '/cors.php';
+require_once __DIR__ . '/conexion.php';
+require_once __DIR__ . '/helpers.php';
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+requireMethod('POST');
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
-
-$data = json_decode(file_get_contents("php://input"), true);
+$data = getJsonInput();
 
 $id_medico = $data['id_medico'] ?? null;
 
-$sql = 'SELECT * FROM `horarios_disponibles` WHERE medico_relac = ?';
+try {
 
-$stmt = $conexion->prepare($sql);
+    $sql = 'SELECT * FROM `horarios_disponibles` WHERE medico_relac = ?';
 
-$stmt->bind_param(
-    "i",
-    $id_medico,
-);
+    $stmt = $conexion->prepare($sql);
 
-mysqli_stmt_execute($stmt);
+    if (!$stmt) {
+        throw new Exception("Error al preparar la consulta: " . $conexion->error);
+    }
 
-// 4. Obtenemos el resultado
-$resultado = mysqli_stmt_get_result($stmt);
+    $stmt->bind_param(
+        "i",
+        $id_medico,
+    );
 
-$medicosHorarios = [];
-while ($fila = mysqli_fetch_assoc($resultado)) {
-    $medicosHorarios[] = $fila;
+    mysqli_stmt_execute($stmt);
+
+    // 4. Obtenemos el resultado
+    $resultado = mysqli_stmt_get_result($stmt);
+
+    $medicosHorarios = [];
+    while ($fila = mysqli_fetch_assoc($resultado)) {
+        $medicosHorarios[] = $fila;
+    }
+
+    $stmt->close();
+    $conexion->close();
+
+    jsonResponse([
+        "success" => true,
+        "message" => "Horarios obtenidos correctamente",
+        "horarios" => $medicosHorarios
+    ], 200);
+
+
+} catch (Exception $e) {
+    jsonResponse(['error' => $e->getMessage()], 500);
+    exit;
 }
-
-echo json_encode($medicosHorarios);
-
-/* 🧹 Limpieza */
-$stmt->close();
-$conexion->close();
-
-exit;
 
 
 

@@ -1,19 +1,23 @@
 <?php
 
 include "conexion.php";
+require_once 'cors.php';
+require_once __DIR__ . '/helpers.php';
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+requireMethod('POST');
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
-
-$data = json_decode(file_get_contents("php://input"), true);
+$data = getJsonInput();
 
 $idMedico = $data['id_medico'] ?? null;
+
+if (!$idMedico || $idMedico <= 0) {
+    jsonResponse([
+        "success" => false,
+        "message" => "El ID de médico es obligatorio y debe ser un número válido"
+    ], 400);
+}
+
+try{
 
 $sql = "SELECT m.cedula, m.id_usuario, m.nombre, m.apellido, m.fecha_nacimiento, m.telefono, m.id_especialidad, m.fotoPerfil, ug.id_usuario, ug.email, ug.passwordd, esp.nombre AS nombreEsp
          FROM medicos m JOIN usuarios_generales ug ON m.id_usuario = ug.id_usuario JOIN especialidades esp 
@@ -30,9 +34,37 @@ mysqli_stmt_execute($stmt);
 // 4. Obtenemos el resultado
 $resultado = mysqli_stmt_get_result($stmt);
 
-$medicos = [];
+$medico = [];
 while ($fila = mysqli_fetch_assoc($resultado)) {
-    $medicos[] = $fila;
+    $medico[] = $fila;
 }
 
-echo json_encode($medicos);
+if (!$medico) {
+        jsonResponse([
+            "success" => false,
+            "message" => "No se encontraron datos del médico"
+        ], 404);
+}
+
+// echo json_encode($medicos);
+jsonResponse([
+        "success" => true,
+        "message" => "los datos del medico se obtuvieron correctamente",
+        "medico" => $medico
+    ]);
+
+
+}catch(Exception $e){
+    if (isset($stmt) && $stmt instanceof mysqli_stmt) {
+        $stmt->close();
+    }
+    if (isset($conexion) && $conexion instanceof mysqli) {
+        $conexion->close();
+    }
+
+    jsonResponse([
+        "success" => false,
+        "message" => "Error interno al obtener los datos del médico"
+    ], 500);
+}
+

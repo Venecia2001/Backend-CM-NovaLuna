@@ -1,19 +1,12 @@
 <?php
 include 'conexion.php';
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+require_once 'cors.php';
+require_once __DIR__ . '/helpers.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
-}
+requireMethod('POST');
 
-$data = json_decode(file_get_contents("php://input"), true);
 
-// $pacienteSolicitante = $data['cedulaPaciente'] ?? null;
-// $especialidad = $data['especialidad'] ?? null;
-// $medicoSelect = $data['medicoSelect'] ?? null;
+$data = getJsonInput();
 
 $pacienteSolicitante = (int) ($data['idPaciente'] ?? 0);
 $especialidad = (int) ($data['especialidad'] ?? 0);
@@ -28,11 +21,10 @@ if($terminos){
 }
 
 if (!$fecha || !$hora || $terminos !== true) {
-    echo json_encode([
+    jsonResponse([
         "success" => false,
         "message" => "Debe completar todos los campos y aceptar los términos"
-    ]);
-    exit;
+    ], 400);
 }
 
 /* Preparar SQL */
@@ -43,14 +35,13 @@ $sql = "INSERT INTO consultas_medicas
 $stmt = $conexion->prepare($sql);
 
 if (!$stmt) {
-    echo json_encode([
+    jsonResponse([
         "success" => false,
         "message" => "Error al preparar la consulta"
-    ]);
-    exit;
+    ], 500);
 }
 
-/* 🔗 Bind de parámetros */
+/* Bind de parámetros */
 $stmt->bind_param(
     "iisss",
     $pacienteSolicitante,
@@ -62,32 +53,21 @@ $stmt->bind_param(
 
 /* S Ejecutar */
 if ($stmt->execute()) {
-    echo json_encode([
+    jsonResponse([
         "success" => true,
-        "message" => "Paciente regsitro su cita de forma correcta wacho",
+        "message" => "Paciente regsitro su cita de forma correcta",
         "data" => $data
     ]);
 } else {
-    echo json_encode([
+    jsonResponse([
         "success" => false,
         "message" => "Error al registrar el paciente"
-        
-    ]);
+    ], 500);
 }
 
-/* 🧹 Limpieza */
+/* Limpieza */
 $stmt->close();
 $conexion->close();
 
 exit;
 
-
-
-
-// echo json_encode([
-//     "success" => true,
-//     "message" => "Consulta registrada correctamente en el lado del servidor de prueba",
-//     "data" => $data
-// ]);
-
-// exit;

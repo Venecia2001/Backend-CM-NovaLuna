@@ -1,34 +1,57 @@
 <?php
 
+require_once 'cors.php';
 include 'conexion.php';
+require_once __DIR__ . '/helpers.php';
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
-header("Access-Control-Allow-Headers: Content-Type");
-header("Access-Control-Allow-Methods: POST, OPTIONS");
+requireMethod('POST');
 
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit;
+$data = getJsonInput();
+
+$idCita = filter_var($data['idCita'] ?? null, FILTER_VALIDATE_INT);
+$estadoCita = trim((string) ($data['nuevoEstado'] ?? ''));
+
+if (!$idCita || $idCita <= 0 || $estadoCita === '') {
+    jsonResponse([
+        "success" => false,
+        "message" => "ID de consulta o nuevo estado inválido"
+    ], 400);
 }
 
-$data = json_decode(file_get_contents("php://input"), true);
+try {
+    $sqlBd = "UPDATE consultas_medicas SET estado = ? WHERE id_consulta = ?";
+    $stmt = $conexion->prepare($sqlBd);
 
-$idCita = (int) ($data['idCita'] ?? 0);
-$estadoCita = $data['nuevoEstado'] ?? null;
+    if (!$stmt) {
+        throw new Exception("Error al preparar la consulta");
+    }
 
-$sqlBd = "UPDATE consultas_medicas SET estado = ? WHERE id_consulta = ?";
+    $stmt->bind_param("si", $estadoCita, $idCita);
 
-$stmt = $conexion->prepare($sqlBd);
-$stmt->bind_param("si", $estadoCita, $idCita);
+    if (!$stmt->execute()) {
+        throw new Exception("Error al actualizar el estado de la consulta");
+    }
 
-if ($stmt->execute()) {
-    echo json_encode([
+    $stmt->close();
+    $conexion->close();
+
+    jsonResponse([
         "success" => true,
-        "mensaje" => `Consulta fue $estadoCita correctamente`
-    ]);
-} else {
-    echo json_encode([
+        "message" => "Consulta $estadoCita correctamente"
+    ], 200);
+
+} catch (Throwable $e) {
+    if (isset($stmt) && $stmt instanceof mysqli_stmt) {
+        $stmt->close();
+    }
+    if (isset($conexion) && $conexion instanceof mysqli) {
+        $conexion->close();
+    }
+
+    error_log($e->getMessage());
+
+    jsonResponse([
         "success" => false,
-        "mensaje" => "Error al cancelar la consulta"
-    ]);
+        "message" => "Error interno al actualizar la consulta"
+    ], 500);
 }
